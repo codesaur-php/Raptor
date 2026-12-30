@@ -54,13 +54,13 @@
     </div>
     <div class="col-md-2">
         <label class="form-label fw-bolder">{{ 'created-by'|text }}</label>
-        <div class="form-control bg-body-secondary text-body">{{ record['created_user']|default('-') }}</div>
+        <div class="form-control bg-body-secondary text-body text-break">{{ record['created_user']|default('-') }}</div>
     </div>
 </div>
 <div class="row mt-2">
     <div class="col-md-3">
         <label class="form-label fw-bolder">{{ 'assigned-to'|text }}</label>
-        <div class="form-control bg-body-secondary text-body">{{ record['assigned_user']|default('-') }}</div>
+        <div class="form-control bg-body-secondary text-body text-break">{{ record['assigned_user']|default('-') }}</div>
     </div>
     <!-- Илгээгчийн хүсэлт үүсгэх үеийн байгууллага, роль (snapshot) -->
     <div class="col-md-4">

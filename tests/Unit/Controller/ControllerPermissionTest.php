@@ -313,6 +313,41 @@ class ControllerPermissionTest extends RaptorTestCase
         $this->assertEquals('success', $decoded['status']);
     }
 
+    public function testRespondJsonSubstitutesInvalidUtf8(): void
+    {
+        $controller = $this->createController(null);
+
+        // Үсэг дундуураа тасарсан кирилл нэг утга бүх хариуг хоосолж болохгүй
+        ob_start();
+        $controller->respondJSON(['bad' => \substr('Хүсэлт', 0, 3), 'good' => 'Хүсэлт']);
+        $output = ob_get_clean();
+
+        $decoded = json_decode($output, true);
+        $this->assertSame("Х\u{FFFD}", $decoded['bad']);
+        $this->assertSame('Хүсэлт', $decoded['good']);
+    }
+
+    public function testRespondJsonLogsEncodeFailure(): void
+    {
+        $controller = $this->createController(null);
+
+        $logFile = \tempnam(\sys_get_temp_dir(), 'raptor');
+        $previous = \ini_set('error_log', $logFile);
+        ob_start();
+        try {
+            // NAN-г JSON болгох боломжгүй
+            $controller->respondJSON(['value' => \NAN]);
+        } finally {
+            $output = ob_get_clean();
+            \ini_set('error_log', (string) $previous);
+            $logged = (string) \file_get_contents($logFile);
+            \unlink($logFile);
+        }
+
+        $this->assertSame('{}', $output);
+        $this->assertStringContainsString('respondJSON: json_encode failed', $logged);
+    }
+
     // ---------------------------------------------------------
     // getLanguageCode() / getLanguages() (complementing ControllerTextTest)
     // ---------------------------------------------------------

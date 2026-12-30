@@ -107,8 +107,8 @@ class DevRequestController extends FileController
             $sql =
                 "SELECT t.id, t.title, t.status, t.created_at, t.created_by, t.assigned_to, " .
                 "t.created_roles, o.name as organization_name, " .
-                "CONCAT(u.first_name, ' ', u.last_name) as created_user, " .
-                "CONCAT(a.first_name, ' ', a.last_name) as assigned_user, " .
+                $this->userLabelSql('u') . " as created_user, " .
+                $this->userLabelSql('a') . " as assigned_user, " .
                 "(" .
                     "(SELECT COUNT(*) FROM $reqFilesTable f WHERE f.record_id = t.id) + " .
                     "(SELECT COUNT(*) FROM $respFilesTable rf " .
@@ -152,7 +152,7 @@ class DevRequestController extends FileController
             $usersModel = new \Dashboard\User\UsersModel($this->pdo);
             $usersTable = $usersModel->getName();
             $allStmt = $this->prepare(
-                "SELECT id, email, first_name, last_name FROM $usersTable WHERE is_active = 1 ORDER BY first_name ASC"
+                "SELECT id, username, email, first_name, last_name FROM $usersTable WHERE is_active = 1 ORDER BY first_name ASC"
             );
             $allStmt->execute();
             $allUsers = $allStmt->fetchAll();
@@ -247,7 +247,7 @@ class DevRequestController extends FileController
             $assignedName = '';
             if ($assignedTo) {
                 $assignedUser = (new \Dashboard\User\UsersModel($this->pdo))->getById($assignedTo);
-                $assignedName = $assignedUser ? \trim(($assignedUser['first_name'] ?? '') . ' ' . ($assignedUser['last_name'] ?? '')) : '';
+                $assignedName = $assignedUser ? $this->userLabel($assignedUser) : '';
             }
             $this->dispatch(new \Dashboard\Notification\DevRequestEvent(
                 'new', $id, $payload['title'], $assignedName
@@ -303,8 +303,8 @@ class DevRequestController extends FileController
             $organizations = (new \Dashboard\Organization\OrganizationModel($this->pdo))->getName();
 
             $sql =
-                "SELECT t.*, CONCAT(u.first_name, ' ', u.last_name) as created_user, " .
-                "CONCAT(a.first_name, ' ', a.last_name) as assigned_user, " .
+                "SELECT t.*, " . $this->userLabelSql('u') . " as created_user, " .
+                $this->userLabelSql('a') . " as assigned_user, " .
                 "o.name as organization_name " .
                 "FROM $table t LEFT JOIN $users u ON t.created_by = u.id " .
                 "LEFT JOIN $users a ON t.assigned_to = a.id " .
@@ -340,7 +340,7 @@ class DevRequestController extends FileController
             $responseModel = new DevResponseModel($this->pdo);
             $respTable = $responseModel->getName();
             $respSql =
-                "SELECT r.*, CONCAT(u.first_name, ' ', u.last_name) as author_name " .
+                "SELECT r.*, " . $this->userLabelSql('u') . " as author_name " .
                 "FROM $respTable r LEFT JOIN $users u ON r.created_by = u.id " .
                 "WHERE r.request_id = :request_id ORDER BY r.created_at ASC";
             $respStmt = $this->prepare($respSql);
@@ -618,7 +618,7 @@ class DevRequestController extends FileController
             }
 
             $user = $this->getUser();
-            $authorName = ($user->profile['first_name'] ?? '') . ' ' . ($user->profile['last_name'] ?? '');
+            $authorName = $this->userLabel($user->profile);
             $link = $this->generateRouteLink('dev-requests-view', ['id' => $requestId], true);
 
             // Body нь HTML - утга бүрийг autoescape өөрөө escape хийнэ
@@ -708,7 +708,7 @@ class DevRequestController extends FileController
             }
 
             $user = $this->getUser();
-            $authorName = ($user->profile['first_name'] ?? '') . ' ' . ($user->profile['last_name'] ?? '');
+            $authorName = $this->userLabel($user->profile);
             $link = $this->generateRouteLink('dev-requests-view', ['id' => $requestId], true);
 
             // Body нь HTML - утга бүрийг autoescape өөрөө escape хийнэ.
@@ -735,6 +735,42 @@ class DevRequestController extends FileController
         } catch (\Throwable $e) {
             \error_log('DevRequest notifyResponse error: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Хэрэглэгчийг таних нэр: "Нэр Овог", аль аль нь хоосон бол "username (email)".
+     *
+     * userLabelSql()-тэй ижил дүрэмтэй - хоёуланг нь хамт өөрчилнө.
+     *
+     * @param array $user users хүснэгтийн мөр эсвэл User::$profile
+     * @return string
+     */
+    private function userLabel(array $user): string
+    {
+        $name = \trim(\trim($user['first_name'] ?? '') . ' ' . \trim($user['last_name'] ?? ''));
+        if ($name !== '') {
+            return $name;
+        }
+        $username = $user['username'] ?? '';
+        $email = $user['email'] ?? '';
+        return $email === '' ? $username : "$username ($email)";
+    }
+
+    /**
+     * userLabel()-ийн SQL хувилбар (MySQL, PostgreSQL). Хэрэглэгч олдоогүй
+     * (LEFT JOIN хоосон) бол NULL буцаана.
+     *
+     * @param string $alias Query дэх users хүснэгтийн alias (хэрэглэгчийн оролт биш)
+     * @return string
+     */
+    private function userLabelSql(string $alias): string
+    {
+        $first = "TRIM(COALESCE($alias.first_name, ''))";
+        $last = "TRIM(COALESCE($alias.last_name, ''))";
+        return "CASE WHEN $alias.id IS NULL THEN NULL " .
+            "WHEN $first <> '' OR $last <> '' THEN TRIM(CONCAT($first, ' ', $last)) " .
+            "WHEN COALESCE($alias.email, '') = '' THEN $alias.username " .
+            "ELSE CONCAT($alias.username, ' (', $alias.email, ')') END";
     }
 
     /**

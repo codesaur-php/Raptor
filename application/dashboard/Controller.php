@@ -482,8 +482,15 @@ abstract class Controller extends \codesaur\Http\Application\Controller
             \header('Content-Type: application/json');
         }
 
-        // JSON-д хувиргаж encoded string хэвлэнэ - алдаа гарвал '{}' хэвлэе
-        echo \json_encode($response) ?: '{}';
+        // Буруу UTF-8 байт нэг утганд байхад бүх хариу хоосрохоос сэргийлж U+FFFD-ээр
+        // орлуулна. Бусад шалтгаанаар (NAN, recursion г.м.) хувиргаж чадахгүй бол
+        // алдааг логдоод '{}' хэвлэнэ.
+        $json = \json_encode($response, \JSON_INVALID_UTF8_SUBSTITUTE);
+        if ($json === false) {
+            \error_log(\get_debug_type($this) . '::respondJSON: json_encode failed - ' . \json_last_error_msg());
+            $json = '{}';
+        }
+        echo $json;
     }
     
     /**

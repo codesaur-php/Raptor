@@ -92,7 +92,7 @@ Request-аас PDO instance-г авч `$this->pdo`-д оноох.
 FileTemplate үүсгэх. Автоматаар `user`, `index`, `localization`, `csrf_token`, `waf_body_encoding` хувьсагчид нэмэгдэнэ. `text`, `link`, `pattern` filter-ууд бүртгэгдэнэ (`pattern` нь route pattern-ийг `{placeholder}`-той нь хэвээр буцаана - client талын JS рендерт зориулсан).
 
 #### `respondJSON(array $response, int|string $code = 0): void`
-JSON хариулт хэвлэх. `Content-Type: application/json` header тохируулна. `$code` нь хүчинтэй HTTP статус (100-599) бол `headerResponseCode()`-оор онооно; эс бөгөөс хариу `200` хэвээр үлдэнэ.
+JSON хариулт хэвлэх. `Content-Type: application/json` header тохируулна. `$code` нь хүчинтэй HTTP статус (100-599) бол `headerResponseCode()`-оор онооно; эс бөгөөс хариу `200` хэвээр үлдэнэ. Буруу UTF-8 байтыг U+FFFD-ээр орлуулна (бүх хариу хоосрохгүй); бусад шалтгаанаар `json_encode()` амжилтгүй болбол `error_log`-д бичээд `{}` хэвлэнэ.
 
 #### `redirectTo(string $routeName, array $params = []): void`
 Route нэрээр 302 redirect хийх. `exit` дуудна.
@@ -1236,10 +1236,13 @@ Dashboard ерөнхий хайлт - topbar хайлтын modal (Ctrl+K)-ий�
 Суурь нь багцтай яг таарах эсвэл `.` + SRU дугаараар үргэлжлэх `BACKPORTS`-ийн засвартай хувилбар, үгүй бол `null`.
 
 #### `runtime(): array`
-`sapi` (`PHP_SAPI`), `ini` (ажиллаж буй PHP-д байгаа - `ini_get()` нь `false` биш - `MITIGATION`-ийн түлхүүр бүрээр: `value`, `required`, `ok`), `mitigated` (жагсаалтын бүгд `ok`), `ini_file` (`php_ini_loaded_file()`), `user_ini` (`user_ini.filename`).
+`sapi` (`PHP_SAPI`), `ini` (ажиллаж буй PHP-д байгаа - `ini_get()` нь `false` биш - `MITIGATION`-ийн түлхүүр бүрээр: `value`, `required`, `ok`), `mitigated` (жагсаалтын бүгд `ok`; `opcache.jit_buffer_size` 0 бол `opcache.jit` мөн `ok`), `ini_file` (`php_ini_loaded_file()`), `user_ini` (`user_ini.filename`).
 
 #### `iniMatches(string $actual, string $required): bool`
 On/Off утгыг бичлэгээс үл хамааран харьцуулна (`''`, `0`, `off` = Off; `1`, `on` = On); бусад утгыг яг тэнцүү мөрөөр харьцуулна.
+
+#### `jitBufferEmpty(string $size): bool`
+`opcache.jit_buffer_size`-ийн утга 0 бол `true` (JIT ажиллахгүй).
 
 ---
 

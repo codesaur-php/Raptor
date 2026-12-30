@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and this 
 
 ---
 
+## [5.10.1] - 2026-12-30
+[5.10.1]: https://github.com/codesaur-php/Raptor/compare/v5.10.0...v5.10.1
+
+### Fixed
+
+- **The Migrations page showed an empty list ("0 folder(s), 0 ran, 0 pending") when a `.sql` file had a long Cyrillic description.** `MigrationRunner::truncate()` cut the summary by bytes, so a multibyte character could be split in half; the invalid UTF-8 made `json_encode()` fail for the whole status response and `respondJSON()` returned `{}` without any error. The summary is now cut by characters (`mb_substr()`), and invalid bytes already in the file are replaced (`mb_scrub()`). Test: `tests/Unit/Migration/MigrationRunnerTest.php`.
+- **`Controller::respondJSON()` no longer hides encoding errors behind an empty `{}`.** One value with invalid UTF-8 used to empty the whole response; invalid bytes are now replaced with U+FFFD (`JSON_INVALID_UTF8_SUBSTITUTE`, as `Logger` already does). Any other `json_encode()` failure still outputs `{}` but is written to `error_log`. Tests: `tests/Unit/Controller/ControllerPermissionTest.php`.
+- **Development requests did not show who created them when the user has no first / last name.** The list, the request page (sender, assignee, response authors), the notification emails and the "assign to" dropdown now fall back to the username with the email - `username (email)`; a user with only one of the two names is shown by that name. Test: `tests/Integration/Development/DevRequestUserLabelTest.php`.
+- **The topbar account menu and Discord notifications showed an empty name for a user without first / last name.** Both now fall back to the username.
+
+### Security
+
+- **The dashboard PHP security notice checks the 2026-12-17 PHP security release** (15 CVEs, 5 Critical at CVSS 4.0 9.2 - 9.3: CVE-2026-151113 and CVE-2026-150630 - PHP as an Apache module, CVE-2026-150691 - OPcache JIT, CVE-2026-128988 - shell escaping with legacy charsets, CVE-2026-151070 - MySQL `gb18030` connections).
+  - `PhpSecurityStatus::PATCHED` is now 8.2.37 / 8.3.38 / 8.4.29 / 8.5.14 and lists the new 8.6 branch (8.6.1) - PHP 8.6.0 was reported as patched before.
+  - `BACKPORTS` (USN-9888-1): 24.04 `8.3.6-0ubuntu0.24.04.15`, 26.04 `8.5.4-0ubuntu1.9`, 26.10 `8.5.9-0ubuntu2.5`. Ubuntu 22.04 is listed again with `8.1.2-1ubuntu2.32` (the CVE-2026-150728 fix in `.30` was incomplete).
+  - `MITIGATION` adds `opcache.jit = disable`; it also counts as in effect when `opcache.jit_buffer_size` is 0 (the PHP 8.2 / 8.3 default). The settings of the 2026-11-19 advisory stay.
+  - `home.html`: on `apache2handler` a line about the two mod_php issues no ini setting covers (`ErrorDocument 400` / `500` to `default`, no PHP through `virtual()` / SSI, or PHP-FPM).
+  - PHP 8.2 security support ends on 2026-12-31 - noted in the docs.
+  - Docs: `docs/{en,mn}/PHP-SECURITY.md`, `docs/{en,mn}/api.md`. Tests: `tests/Unit/Controller/PhpSecurityStatusTest.php`.
+
+---
+
 ## [5.10.0] - 2026-11-23
 [5.10.0]: https://github.com/codesaur-php/Raptor/compare/v5.9.1...v5.10.0
 

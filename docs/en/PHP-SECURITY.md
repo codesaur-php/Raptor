@@ -13,15 +13,21 @@ The dashboard home page answers both from inside the real web request.
 
 ## Current advisory
 
-The PHP security release of 2026-11-19 - **PHP 8.5.13, 8.4.28, 8.3.37, 8.2.36** - fixes 18 vulnerabilities, 6 of them Critical (CVSS 4.0 9.2). Three reach common configurations:
+The PHP security release of 2026-12-17 - **PHP 8.6.1, 8.5.14, 8.4.29, 8.3.38, 8.2.37** - fixes 15 vulnerabilities, 5 of them Critical (CVSS 4.0 9.2 - 9.3). None of the Critical ones affects every server - each needs a specific setup:
 
-| CVE | Exposed when |
-|---|---|
-| CVE-2026-129289 | PHP-FPM behind a web server that reuses FastCGI connections (nginx `fastcgi_keep_conn on`, Apache `mod_proxy_fcgi` `enablereuse=on`) - remote code execution with a single request. Both are off by default. |
-| CVE-2026-129474 | PHP 8.5 running without a production php.ini (no php.ini loaded - built-in defaults). |
-| CVE-2026-115560 | Session upload progress (`session.upload_progress.enabled`, On by default) when one session store is shared by applications with different `session.serialize_handler` values. The fixed releases turn upload progress off by default. |
+| CVE | Exposed when | Raptor |
+|---|---|---|
+| CVE-2026-151113 | PHP runs as an Apache module (`apache2handler`, mod_php) and a local `ErrorDocument 400` reaches PHP - a malformed multipart request crashes the worker and may execute code. PHP-FPM / CGI are not affected. | Depends on the Apache configuration. The front controller rewrite sends every missing file to `index.php`, so an inherited `ErrorDocument 400 /400.shtml` without that file can reach PHP too. |
+| CVE-2026-150630 | mod_php, and a script includes PHP through `virtual()` or SSI. | Not used. |
+| CVE-2026-150691 | The OPcache JIT is enabled (off by default). | Depends on php.ini - checked in the notice. |
+| CVE-2026-128988 | Request data goes to `escapeshellcmd()` or the fifth argument of `mail()` under a legacy multibyte locale (GBK, Big5, Shift_JIS, ...). | Not used. |
+| CVE-2026-151070 | The MySQL connection character set is `gb18030`. | Not affected with the default `RAPTOR_DB_CHARSET=utf8mb4`. |
 
-The patched releases also contain the fixes of the previous advisory (PHP2Shell, CVE-2026-109618 / CVE-2026-109619, fixed in 8.2.35 / 8.3.36 / 8.4.27 / 8.5.12), so `PATCHED` covers both.
+High: CVE-2024-8928 (aborted requests leave temporary files that can fill the disk - CGI, FPM, LiteSpeed), CVE-2026-150739 (`DateTimeZone::getTransitions()` unbounded loop), CVE-2026-150185 (shell escaping can hang requests on thread-safe builds). Source: the [php-src security advisories](https://github.com/php/php-src/security/advisories) and the [PHP 8 ChangeLog](https://www.php.net/ChangeLog-8.php). The "Raptor" column covers the shipped code only - check your own modules and packages.
+
+The patched releases also contain the fixes of the previous advisories (2026-11-19: CVE-2026-129289, CVE-2026-129474, CVE-2026-115560, fixed in 8.2.36 / 8.3.37 / 8.4.28 / 8.5.13; PHP2Shell: CVE-2026-109618 / CVE-2026-109619), so `PATCHED` covers all of them.
+
+**PHP 8.2 security support ends on 2026-12-31.** Later vulnerabilities will not be fixed upstream in 8.2 - plan the move to a newer branch (8.4 or 8.5) instead of stopping at 8.2.37.
 
 ---
 
@@ -31,7 +37,7 @@ The patched releases also contain the fixes of the previous advisory (PHP2Shell,
 
 - **Patched** - nothing is shown (no notice is needed when the server is safe).
 - **Vulnerable** - a red alert with:
-  - the running version and the minimum patched version of its branch (`8.2.12` -> `8.2.36+`; a branch older than the list -> the oldest listed fix; a distribution package with a backported fix -> the patched package version, e.g. `8.3.6-0ubuntu0.24.04.14+`),
+  - the running version and the minimum patched version of its branch (`8.2.12` -> `8.2.37+`; a branch older than the list -> the oldest listed fix; a distribution package with a backported fix -> the patched package version, e.g. `8.3.6-0ubuntu0.24.04.15+`),
   - the distribution package version (when detected),
   - the SAPI (`apache2handler`, `fpm-fcgi`, `cgi-fcgi`, `litespeed`, ...), the loaded `php.ini` path and the user ini file name (`.user.ini`); when no php.ini is loaded, a line saying so (CVE-2026-129474 on PHP 8.5),
   - every mitigation setting that exists in the running PHP with its **actual** value, the required value and a check / cross,
@@ -41,28 +47,28 @@ The text is Mongolian when the dashboard language is `mn`, English for every oth
 
 The values are read with `ini_get()` inside the web request, so they are what the website really runs with - not what `php -i` on the command line says.
 
-A `MITIGATION` setting that does not exist in the running PHP (`ini_get()` returns `false`) is not listed and does not affect "mitigated": `fatal_error_backtraces` exists only in PHP 8.5, so on 8.2 - 8.4 the remaining settings decide. Settings that live outside PHP - `fastcgi_keep_conn` / `enablereuse` (web server) and `catch_workers_output` (FPM pool) - cannot be read with `ini_get()` and are not checked; set them from the instructions below.
+A `MITIGATION` setting that does not exist in the running PHP (`ini_get()` returns `false`) is not listed and does not affect "mitigated": `fatal_error_backtraces` exists only in PHP 8.5+, so on 8.2 - 8.4 the remaining settings decide; `opcache.jit` is listed only when OPcache is loaded, and also counts as in effect when `opcache.jit_buffer_size` is 0 (the PHP 8.2 / 8.3 default - the JIT does not run). Settings that live outside PHP - `fastcgi_keep_conn` / `enablereuse` / `ErrorDocument` (web server) and `catch_workers_output` (FPM pool) - cannot be read with `ini_get()` and are not checked; set them from the instructions below.
 
 ### Distribution backports
 
-Ubuntu fixes its PHP packages without moving to the new upstream release: the patched `php8.3` on Ubuntu 24.04 is `8.3.6-0ubuntu0.24.04.14`, and PHP still reports `8.3.6` (the upstream fix is `8.3.37`). Comparing upstream versions alone would flag a patched server as vulnerable, so the package version decides:
+Ubuntu fixes its PHP packages without moving to the new upstream release: the patched `php8.3` on Ubuntu 24.04 is `8.3.6-0ubuntu0.24.04.15`, and PHP still reports `8.3.6` (the upstream fix is `8.3.38`). Comparing upstream versions alone would flag a patched server as vulnerable, so the package version decides:
 
-1. When `PHP_VERSION` carries the package version (`8.3.6-0ubuntu0.24.04.14`), that is used.
+1. When `PHP_VERSION` carries the package version (`8.3.6-0ubuntu0.24.04.15`), that is used.
 2. Otherwise (`8.3.6`), the installed version of the current SAPI's package (`php8.3-fpm`, `libapache2-mod-php8.3`, `php8.3-cgi`, `php8.3-cli`) is read from `/var/lib/dpkg/status`. On shared hosting, Windows or under `open_basedir` it cannot be read - the upstream comparison stays in effect.
 3. The upstream part of the package must equal the running version (`8.3.6-...` for `8.3.6`); a package of a different PHP is ignored.
 
-When the package matches a base in `BACKPORTS` (the part without the SRU number), the SRU numbers are compared numerically (`.14` >= `.14`; suffixes such as `+esm1` are ignored). Debian moves to the patched upstream release (`8.x.yy-1~deb12uN`), so `PATCHED` already recognizes it.
+When the package matches a base in `BACKPORTS` (the part without the SRU number), the SRU numbers are compared numerically (`.15` >= `.15`; suffixes such as `+esm1` are ignored). Debian moves to the patched upstream release (`8.x.yy-1~deb12uN`), so `PATCHED` already recognizes it.
 
-Ubuntu packages for this advisory (published to the `-security` pockets on 2026-11-20; source: the Ubuntu CVE tracker and the Launchpad package changelogs - no USN number was linked at the time of writing):
+Ubuntu packages for this advisory (USN-9888-1, 2026-12-21; source: the USN, the Ubuntu CVE tracker and the Launchpad package changelogs):
 
 | Release | Package | Patched version |
 |---|---|---|
-| 24.04 LTS | php8.3 | `8.3.6-0ubuntu0.24.04.14` |
-| 26.04 LTS | php8.5 | `8.5.4-0ubuntu1.6` |
-| 26.10 | php8.5 | `8.5.9-0ubuntu2.2` |
-| 22.04 LTS | php8.1 | not listed - `8.1.2-1ubuntu2.29` fixes CVE-2026-129289 and CVE-2026-126714, but its changelog does not include CVE-2026-115560 |
+| 22.04 LTS | php8.1 | `8.1.2-1ubuntu2.32` |
+| 24.04 LTS | php8.3 | `8.3.6-0ubuntu0.24.04.15` |
+| 26.04 LTS | php8.5 | `8.5.4-0ubuntu1.9` |
+| 26.10 | php8.5 | `8.5.9-0ubuntu2.5` |
 
-Ubuntu 22.04 therefore stays flagged as vulnerable. Install `8.1.2-1ubuntu2.29` anyway and keep `session.upload_progress.enabled = Off` until Ubuntu ships the CVE-2026-115560 fix (then add the entry to `BACKPORTS`).
+On Ubuntu 22.04 the USN names `8.1.2-1ubuntu2.30`, but its CVE-2026-150728 fix was incomplete; `.32` (2026-12-28) completes it, so `.30` and `.31` stay flagged. 22.04 was not listed for the previous advisory because of CVE-2026-115560 - Ubuntu now marks it not affected (its PHP2Shell patch disables upload progress entirely).
 
 The dpkg database shows the **installed** package - until PHP-FPM / Apache is restarted after `apt upgrade`, the running process still has the old code.
 
@@ -71,10 +77,10 @@ The dpkg database shows the **installed** package - until PHP-FPM / Apache is re
 Edit the four constants of `PhpSecurityStatus`:
 
 ```php
-public const ADVISORY = 'PHP security release 2026-11-19 (18 CVEs, incl. CVE-2026-129289, CVE-2026-129474, CVE-2026-115560)';
-public const PATCHED = ['8.2' => '8.2.36', '8.3' => '8.3.37', '8.4' => '8.4.28', '8.5' => '8.5.13'];
-public const MITIGATION = ['session.upload_progress.enabled' => 'Off', 'zend.exception_ignore_args' => 'On', 'fatal_error_backtraces' => 'Off'];
-public const BACKPORTS = ['8.3.6-0ubuntu0.24.04' => '8.3.6-0ubuntu0.24.04.14', ...];
+public const ADVISORY = 'PHP security release 2026-12-17 (15 CVEs, incl. CVE-2026-151113, CVE-2026-150630, CVE-2026-150691, CVE-2026-128988, CVE-2026-151070)';
+public const PATCHED = ['8.2' => '8.2.37', '8.3' => '8.3.38', '8.4' => '8.4.29', '8.5' => '8.5.14', '8.6' => '8.6.1'];
+public const MITIGATION = ['session.upload_progress.enabled' => 'Off', 'zend.exception_ignore_args' => 'On', 'fatal_error_backtraces' => 'Off', 'opcache.jit' => 'disable'];
+public const BACKPORTS = ['8.3.6-0ubuntu0.24.04' => '8.3.6-0ubuntu0.24.04.15', ...];
 ```
 
 - `PATCHED` - the first fixed release of every supported branch. A branch newer than the last key counts as patched, an older one as vulnerable.
@@ -91,10 +97,10 @@ The interim mitigation only narrows the attack surface; **upgrading PHP to a pat
 
 | Environment | How |
 |---|---|
-| VPS (Debian/Ubuntu, ondrej/php) | `apt update && apt upgrade` (php8.x-* packages), then `systemctl restart php8.x-fpm` or `apache2`. Ubuntu's own packages backport the fix, so the PHP version does not change (`8.3.6`) - switching to the ondrej PPA is not needed to get the fix (see "Distribution backports" above; Ubuntu 22.04 is the exception for this advisory) |
+| VPS (Debian/Ubuntu, ondrej/php) | `apt update && apt upgrade` (php8.x-* packages), then `systemctl restart php8.x-fpm` or `apache2`. Ubuntu's own packages backport the fix, so the PHP version does not change (`8.3.6`) - switching to the ondrej PPA is not needed to get the fix (see "Distribution backports" above) |
 | VPS (RHEL/Alma/Rocky, Remi) | `dnf upgrade 'php*'`, then restart php-fpm / httpd |
 | Shared hosting | Ask the provider to upgrade, or pick a patched version in the control panel (cPanel MultiPHP Manager, CloudLinux PHP Selector, Plesk PHP settings). The version you choose there is a branch - the provider still has to install the patched build of that branch. |
-| Docker | Rebuild the image on the patched official tag (`php:8.3.37-fpm` etc.) and redeploy |
+| Docker | Rebuild the image on the patched official tag (`php:8.3.38-fpm` etc.) and redeploy |
 | Windows XAMPP / WAMP | Install a newer package, or replace the `php` folder with the patched windows.php.net build (same VC/TS variant), keeping your `php.ini` |
 | macOS Homebrew | `brew upgrade php` (or `php@8.x`), then `brew services restart php` |
 
@@ -110,12 +116,14 @@ Set all of these until PHP is upgraded:
 |---|---|---|
 | `session.upload_progress.enabled` | php.ini / FPM pool / Apache config | `Off` (`0`) |
 | `zend.exception_ignore_args` | php.ini / FPM pool / Apache config | `On` (`1`) |
-| `fatal_error_backtraces` | php.ini / FPM pool / Apache config - **PHP 8.5 only** | `Off` (`0`) |
+| `fatal_error_backtraces` | php.ini / FPM pool / Apache config - **PHP 8.5+ only** | `Off` (`0`) |
+| `opcache.jit` | php.ini / Apache config (server level) | `disable` |
+| `ErrorDocument` 400, 500 | Apache with mod_php | `default` |
 | FastCGI connection reuse | web server | nginx `fastcgi_keep_conn off;`, Apache `enablereuse=off` |
 | `catch_workers_output` | FPM pool | `no` |
 | production php.ini | PHP 8.5 | a php.ini must be loaded (copy `php.ini-production`) |
 
-The notice checks the first three (only those that exist in the running PHP) and shows when no php.ini is loaded. The web server and pool directives are not visible from PHP - verify them in the configuration files.
+The first three, FastCGI reuse, `catch_workers_output` and the production php.ini belong to the 2026-11-19 advisory (a server below those fixes is exposed to both); `opcache.jit` and `ErrorDocument` belong to the current one. The notice checks the first four (only those that exist in the running PHP) and shows when no php.ini is loaded. The web server and pool directives are not visible from PHP - verify them in the configuration files.
 
 Which file is honoured depends on the SAPI shown in the notice. Two rules apply everywhere:
 
@@ -129,8 +137,10 @@ Find the file from the `php.ini:` path in the notice (for example `/etc/php/8.3/
 ```ini
 session.upload_progress.enabled = 0
 zend.exception_ignore_args = 1
-; PHP 8.5 only
+; PHP 8.5+ only
 fatal_error_backtraces = 0
+; OPcache JIT (CVE-2026-150691)
+opcache.jit = disable
 ```
 
 Or put them in a separate drop-in so package upgrades do not overwrite them: `/etc/php/8.3/fpm/conf.d/99-mitigation.ini` (Debian/Ubuntu), `/etc/php.d/99-mitigation.ini` (RHEL), `/usr/local/etc/php/conf.d/zz-mitigation.ini` (Docker official image). On PHP 8.2 - 8.4 leave out `fatal_error_backtraces` (the setting does not exist there).
@@ -146,12 +156,12 @@ Per-site and cannot be overridden by the site itself - the most reliable place o
 ```ini
 php_admin_flag[session.upload_progress.enabled] = off
 php_admin_flag[zend.exception_ignore_args] = on
-; PHP 8.5 only
+; PHP 8.5+ only
 php_admin_flag[fatal_error_backtraces] = off
 catch_workers_output = no
 ```
 
-Then `systemctl reload php8.3-fpm`.
+Then `systemctl reload php8.3-fpm`. Set `opcache.jit` in php.ini, not in the pool: OPcache starts the JIT before the pool values apply (restart FPM afterwards).
 
 On FPM, a value set through `.user.ini` may show up in the notice but still be applied too late for the request's body parsing - prefer the pool or php.ini. On shared hosting with FPM, ask the provider to set it in the pool.
 
@@ -191,6 +201,15 @@ Or, when only `.htaccess` is available (needs `AllowOverride Options` or `All`):
 
 (`mod_php7.c` for PHP 7. Add `fatal_error_backtraces off` the same way on PHP 8.5.) A `php_flag` line on a server without mod_php causes a 500 error - keep the `<IfModule>` guard.
 
+For CVE-2026-151113, make Apache answer errors itself instead of through PHP (virtual host or `httpd.conf`; also possible in `.htaccess` with `AllowOverride FileInfo`):
+
+```apache
+ErrorDocument 400 default
+ErrorDocument 500 default
+```
+
+Check inherited `ErrorDocument` lines too (`grep -rn ErrorDocument /etc/apache2 /etc/httpd`). This closes the demonstrated path only, not every internal redirect; for CVE-2026-150630 do not include PHP through `virtual()` or SSI. Moving from mod_php to PHP-FPM removes both.
+
 ### 5. Shared hosting (SAPI `cgi-fcgi`, `litespeed`, `fpm-fcgi`)
 
 - **cPanel:** MultiPHP INI Editor -> Editor Mode -> choose the domain -> add the lines -> Save. It writes `.user.ini` (and/or `php.ini`) in the domain's document root.
@@ -203,6 +222,8 @@ Or, when only `.htaccess` is available (needs `AllowOverride Options` or `All`):
 - `session.upload_progress.enabled = Off` - none for Raptor (it does not use upload progress); the fixed releases turn it off by default too.
 - `zend.exception_ignore_args = On` - the php.ini-production default; stack traces in logs no longer show argument values (also hides secrets from logs).
 - `fatal_error_backtraces = Off` - fatal errors are logged without a backtrace.
+- `opcache.jit = disable` - the JIT is off by default; Raptor does not need it (OPcache itself stays on).
+- `ErrorDocument 400 / 500 default` - Apache's plain error page for these two codes.
 - `fastcgi_keep_conn off` / `enablereuse=off` - the default; one new FastCGI connection per request.
 
 ### `memory_limit = -1` (previous advisory)
@@ -215,5 +236,5 @@ The interim mitigation of the previous advisory (PHP2Shell) was `memory_limit = 
 
 1. Log in as `system_coder` and open the dashboard home page.
 2. No alert -> nothing to do. Red alert -> plan the PHP upgrade (table above).
-3. If the upgrade has to wait: set the mitigation where the SAPI hint points, check the web server / FPM pool directives (section 3, 2), restart / reload PHP and the web server (or wait up to 5 minutes for `.user.ini`), reload the home page and confirm every setting has a check.
+3. If the upgrade has to wait: set the mitigation where the SAPI hint points, check the web server / FPM pool directives (sections 2, 3, 4), restart / reload PHP and the web server (or wait up to 5 minutes for `.user.ini`), reload the home page and confirm every setting has a check.
 4. After the upgrade: confirm the alert is gone. Restore `memory_limit` if it was set to `-1` for the previous advisory.

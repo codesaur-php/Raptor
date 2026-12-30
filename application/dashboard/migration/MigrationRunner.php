@@ -323,12 +323,29 @@ class MigrationRunner
         return $name !== '' && \preg_match('/^[A-Za-z0-9._-]+$/', $name) === 1;
     }
 
+    /**
+     * Текстийг `$max` тэмдэгтэд багтааж таслана ("..." орно).
+     *
+     * Анхааруулга: strlen()/substr()-аар байтаар таслахыг хориглоно. Кирилл зэрэг
+     * multibyte үсэг дундуураа тасарч буруу UTF-8 үүсвэл status()-ийн энгийн
+     * json_encode() бүхэлдээ унаж, Migrations жагсаалт хоосон болно. respondJSON()
+     * буруу байтыг орлуулдаг ч зөвхөн нөөц хамгаалалт. mb_scrub() нь файлд
+     * анхнаасаа байсан буруу байтыг мөн цэвэрлэдэг тул бүү хас.
+     *
+     * Critical (English): never truncate by bytes with strlen()/substr(). Cutting a
+     * multibyte (e.g. Cyrillic) character in half produces invalid UTF-8, a plain
+     * json_encode() of the whole status() response fails and the Migrations list
+     * becomes empty. respondJSON() substitutes invalid bytes, but that is only a
+     * safety net. Keep mb_scrub() too: it cleans invalid bytes that were already in
+     * the file.
+     */
     private function truncate(string $s, int $max): string
     {
-        if (\strlen($s) <= $max) {
+        $s = \mb_scrub($s, 'UTF-8');
+        if (\mb_strlen($s, 'UTF-8') <= $max) {
             return $s;
         }
-        return \substr($s, 0, $max - 3) . '...';
+        return \mb_substr($s, 0, $max - 3, 'UTF-8') . '...';
     }
 
     /**

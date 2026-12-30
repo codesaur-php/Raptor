@@ -216,6 +216,10 @@ class ContainerMiddleware implements MiddlewareInterface
                 ($authUser?->profile['first_name'] ?? '') . ' '
                 . ($authUser?->profile['last_name'] ?? '')
             );
+            // Нэр, овгоо бөглөөгүй хэрэглэгчийг username-аар таниулна
+            if ($userName === '') {
+                $userName = $authUser?->profile['username'] ?? '';
+            }
             $host = $request->getUri()->getHost();
             return new \Dashboard\Notification\DiscordNotifier($userName, $host);
         });

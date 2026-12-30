@@ -151,6 +151,20 @@ class MigrationRunnerTest extends RaptorTestCase
         $this->assertStringEndsWith('...', $summary);
     }
 
+    /**
+     * Кирилл тайлбарыг байтаар тасалбал үсэг дундуураа хуваагдаж, status-ийн
+     * json_encode() бүхэлдээ унадаг байсан (жагсаалт хоосон харагдана).
+     */
+    public function testSummaryTruncatesMultibyteCommentByCharacters(): void
+    {
+        $sql = '-- ' . \str_repeat('Хүсэлтийн хариуцагч ', 40) . "\nDROP TABLE IF EXISTS x;";
+        $summary = $this->runner->summarize($sql);
+        $this->assertTrue(\mb_check_encoding($summary, 'UTF-8'));
+        $this->assertNotFalse(\json_encode(['summary' => $summary]));
+        $this->assertSame(500, \mb_strlen($summary, 'UTF-8'));
+        $this->assertStringEndsWith('...', $summary);
+    }
+
     public function testSummaryCapsListAtFiveStatements(): void
     {
         $sql = '';

@@ -92,7 +92,7 @@ Returns translation text. Returns `$default` or `{key}` if not found.
 Creates a FileTemplate with auto-injected variables: `user`, `index`, `localization`, `csrf_token`, `waf_body_encoding`. Registers the `text`, `link` and `pattern` filters (`pattern` returns the route pattern with its `{placeholders}` intact, for client-side JS rendering).
 
 #### `respondJSON(array $response, int|string $code = 0): void`
-Outputs a JSON response with `Content-Type: application/json` header. When `$code` is a valid HTTP status (100-599) it is applied via `headerResponseCode()`; otherwise the response stays `200`.
+Outputs a JSON response with `Content-Type: application/json` header. When `$code` is a valid HTTP status (100-599) it is applied via `headerResponseCode()`; otherwise the response stays `200`. Invalid UTF-8 bytes are replaced with U+FFFD instead of emptying the whole response; any other `json_encode()` failure is written to `error_log` and `{}` is output.
 
 #### `redirectTo(string $routeName, array $params = []): void`
 Redirects to a named route (302). Calls `exit`.
@@ -1235,10 +1235,13 @@ Checks the PHP serving the current web request against a known advisory. `HomeCo
 The `BACKPORTS` patched version whose base equals the package or is followed by `.` + SRU number, otherwise `null`.
 
 #### `runtime(): array`
-`sapi` (`PHP_SAPI`), `ini` (per `MITIGATION` key that exists in the running PHP - `ini_get()` not `false`: `value`, `required`, `ok`), `mitigated` (all listed `ok`), `ini_file` (`php_ini_loaded_file()`), `user_ini` (`user_ini.filename`).
+`sapi` (`PHP_SAPI`), `ini` (per `MITIGATION` key that exists in the running PHP - `ini_get()` not `false`: `value`, `required`, `ok`), `mitigated` (all listed `ok`; `opcache.jit` is also `ok` when `opcache.jit_buffer_size` is 0), `ini_file` (`php_ini_loaded_file()`), `user_ini` (`user_ini.filename`).
 
 #### `iniMatches(string $actual, string $required): bool`
 On/Off values compare regardless of spelling (`''`, `0`, `off` = Off; `1`, `on` = On); other values compare as exact strings.
+
+#### `jitBufferEmpty(string $size): bool`
+`true` when an `opcache.jit_buffer_size` value is 0 (the JIT does not run).
 
 ---
 

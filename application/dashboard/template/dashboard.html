@@ -164,11 +164,11 @@
                             {% else %}
                                 <i class="bi bi-person-circle fs-5 me-sm-1"></i>
                             {% endif %}
-                            <span class="topbar-user-name d-none d-sm-inline-block">{{ user.profile['first_name']|e ~ ' ' ~ user.profile['last_name']|e }}</span>
+                            <span class="topbar-user-name d-none d-sm-inline-block">{{ (user.profile['first_name'] ~ ' ' ~ user.profile['last_name'])|trim ?: user.profile['username'] }}</span>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end shadow topbar-user-menu">
                             <li class="topbar-user-head px-3 pt-2 pb-2">
-                                <div class="fw-semibold text-truncate">{{ user.profile['first_name']|e ~ ' ' ~ user.profile['last_name']|e }}</div>
+                                <div class="fw-semibold text-truncate">{{ (user.profile['first_name'] ~ ' ' ~ user.profile['last_name'])|trim ?: user.profile['username'] }}</div>
                                 <div class="small text-muted text-truncate">{{ user.profile['email']|e }}</div>
                                 <div class="small text-muted text-truncate">
                                     <i class="bi bi-building me-1"></i>{{ user.organization['name']|e }}

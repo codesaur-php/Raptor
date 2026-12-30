@@ -40,14 +40,14 @@
             {% if dev_users is not empty %}
             <optgroup label="{{ 'developers'|text }}">
                 {% for user in dev_users %}
-                    <option value="{{ user.id }}">{{ user.first_name }} {{ user.last_name }} ({{ user.email }})</option>
+                    <option value="{{ user.id }}">{{ (user.first_name ~ ' ' ~ user.last_name)|trim ?: user.username }} ({{ user.email }})</option>
                 {% endfor %}
             </optgroup>
             {% endif %}
             {% if other_users is not empty %}
             <optgroup label="{{ 'other-users'|text }}">
                 {% for user in other_users %}
-                    <option value="{{ user.id }}">{{ user.first_name }} {{ user.last_name }} ({{ user.email }})</option>
+                    <option value="{{ user.id }}">{{ (user.first_name ~ ' ' ~ user.last_name)|trim ?: user.username }} ({{ user.email }})</option>
                 {% endfor %}
             </optgroup>
             {% endif %}
